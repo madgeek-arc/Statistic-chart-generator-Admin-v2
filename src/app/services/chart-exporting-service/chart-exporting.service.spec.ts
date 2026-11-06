@@ -12,40 +12,40 @@ import { HighChartsChart } from '../supported-libraries-service/models/chart-des
 // for that item.
 
 describe('ChartExportingService', () => {
-  let service: ChartExportingService;
-  let httpMock: HttpTestingController;
-  let urlProvider: UrlProviderService;
+    let service: ChartExportingService;
+    let httpMock: HttpTestingController;
+    let urlProvider: UrlProviderService;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()]
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [provideHttpClient(), provideHttpClientTesting()]
+        });
+        service = TestBed.inject(ChartExportingService);
+        httpMock = TestBed.inject(HttpTestingController);
+        urlProvider = TestBed.inject(UrlProviderService);
     });
-    service = TestBed.inject(ChartExportingService);
-    httpMock = TestBed.inject(HttpTestingController);
-    urlProvider = TestBed.inject(UrlProviderService);
-  });
 
-  afterEach(() => httpMock.verify());
+    afterEach(() => httpMock.verify());
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
+    it('should be created', () => {
+        expect(service).toBeTruthy();
+    });
 
-  it('POSTs the chart URL to /chart/shorten and exposes the returned short URL', () => {
-    const chart = new HighChartsChart('column', false);
-    service.changeChartUrl(chart);
+    it('POSTs the chart URL to /chart/shorten and exposes the returned short URL', () => {
+        const chart = new HighChartsChart('column', false);
+        service.changeChartUrl(chart);
 
-    const expectedChartUrl = urlProvider.createChartURL(chart);
-    const req = httpMock.expectOne(urlProvider.serviceURL + '/chart/shorten');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ url: encodeURIComponent(expectedChartUrl) });
+        const expectedChartUrl = urlProvider.createChartURL(chart);
+        const req = httpMock.expectOne(urlProvider.serviceURL + '/chart/shorten');
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ url: encodeURIComponent(expectedChartUrl) });
 
-    // Real response shape: ShortenUrlResponse { shortUrl: string }
-    const fixture: ShortenUrlResponse = { shortUrl: 'https://tinyurl.com/abc123' } as ShortenUrlResponse;
-    req.flush(fixture);
+        // Real response shape: ShortenUrlResponse { shortUrl: string }
+        const fixture: ShortenUrlResponse = { shortUrl: 'https://tinyurl.com/abc123' } as ShortenUrlResponse;
+        req.flush(fixture);
 
-    let tinyUrl: string | null | undefined;
-    service.chartTinyUrl$.subscribe(u => tinyUrl = u);
-    expect(tinyUrl).toBe(fixture.shortUrl);
-  });
+        let tinyUrl: string | null | undefined;
+        service.chartTinyUrl$.subscribe(u => tinyUrl = u);
+        expect(tinyUrl).toBe(fixture.shortUrl);
+    });
 });

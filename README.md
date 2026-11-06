@@ -7,7 +7,7 @@ A single-page Angular app for building charts and tables from OpenAIRE statistic
 - Angular 21 with standalone components (no NgModules) and zone.js change detection
 - TypeScript, LESS, UIkit and Angular Material
 - Chart options for HighCharts, Google Charts, ECharts and Highmaps
-- Karma + Jasmine for tests, ESLint (angular-eslint) for linting
+- Vitest (jsdom) for tests, ESLint (angular-eslint) for linting
 
 ## Getting started
 
@@ -27,18 +27,20 @@ The API base URL comes from `src/environments/` (`apiUrl` + `apiFolder`).
 | `npm start` | Dev server with live reload |
 | `npm run build` | Production build into `dist/` |
 | `npm run watch` | Development build in watch mode |
-| `npm test` | Unit tests in Chrome (watch mode) |
+| `npm test` | Unit tests with Vitest (watch mode) |
 | `npm run lint` | ESLint over `src/**/*.ts` and templates |
 | `npm run analyze:stats` | Build and open a bundle analyzer |
 | `npm run analyze:source-maps` | Build and open a source-map explorer |
 
-For a single headless test run:
+For a single test run:
 
 ```bash
-npm test -- --watch=false --browsers=ChromeHeadless
+npm test -- --watch=false
 ```
 
-If Chrome isn't installed, point `CHROME_BIN` at the Chromium that the `puppeteer` dev dependency downloads. CI does the same.
+The specs run in jsdom, so no browser is needed. `src/test-setup.ts` stubs the browser APIs jsdom lacks (e.g. `IntersectionObserver`) and restores spies after every test.
+
+Specs that wait on timers use `vi.useFakeTimers()` with `await vi.advanceTimersByTimeAsync(ms)` instead of zone.js's `fakeAsync`/`tick`, which don't work under Vitest.
 
 ## Project layout
 

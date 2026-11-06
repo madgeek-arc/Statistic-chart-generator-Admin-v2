@@ -18,87 +18,89 @@ import { RawDataModel } from '../supported-libraries-service/models/description-
 // Drops every validator, children first, so each group re-validates on top of valid children.
 // Same helper as header.component.spec.ts's "puts Share in the tab order" spec.
 function clearValidators(control: AbstractControl): void {
-  if (control instanceof FormGroup || control instanceof FormArray) {
-    Object.values(control.controls).forEach(clearValidators);
-  }
-  control.clearValidators();
-  control.updateValueAndValidity({ onlySelf: control.parent !== null });
+    if (control instanceof FormGroup || control instanceof FormArray) {
+        Object.values(control.controls).forEach(clearValidators);
+    }
+    control.clearValidators();
+    control.updateValueAndValidity({ onlySelf: control.parent !== null });
 }
 
 describe('DynamicFormHandlingService', () => {
-  let service: DynamicFormHandlingService;
-  let httpMock: HttpTestingController;
-  let urlProvider: UrlProviderService;
-  let formFactory: FormFactoryService;
-  let selectedDiagramCategory: { type: string } | null;
+    let service: DynamicFormHandlingService;
+    let httpMock: HttpTestingController;
+    let urlProvider: UrlProviderService;
+    let formFactory: FormFactoryService;
+    let selectedDiagramCategory: {
+        type: string;
+    } | null;
 
-  beforeEach(() => {
-    selectedDiagramCategory = { type: 'column' };
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(), provideHttpClientTesting(),
-        {
-          provide: DiagramCategoryService,
-          useValue: { get selectedDiagramCategory() { return selectedDiagramCategory; } }
-        }
-      ]
+    beforeEach(() => {
+        selectedDiagramCategory = { type: 'column' };
+        TestBed.configureTestingModule({
+            providers: [
+                provideHttpClient(), provideHttpClientTesting(),
+                {
+                    provide: DiagramCategoryService,
+                    useValue: { get selectedDiagramCategory() { return selectedDiagramCategory; } }
+                }
+            ]
+        });
+        formFactory = TestBed.inject(FormFactoryService);
+        formFactory.createForm();
+        service = TestBed.inject(DynamicFormHandlingService);
+        httpMock = TestBed.inject(HttpTestingController);
+        urlProvider = TestBed.inject(UrlProviderService);
     });
-    formFactory = TestBed.inject(FormFactoryService);
-    formFactory.createForm();
-    service = TestBed.inject(DynamicFormHandlingService);
-    httpMock = TestBed.inject(HttpTestingController);
-    urlProvider = TestBed.inject(UrlProviderService);
-  });
 
-  afterEach(() => httpMock.verify());
+    afterEach(() => httpMock.verify());
 
-  const shortenUrl = () => urlProvider.serviceURL + '/chart/shorten';
-  const makeFormValid = () => clearValidators(formFactory.getFormRoot());
+    const shortenUrl = () => urlProvider.serviceURL + '/chart/shorten';
+    const makeFormValid = () => clearValidators(formFactory.getFormRoot());
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
-  it('publishes all four representations once the form is valid and a chart is built', () => {
-    spyOn(DiagramCreator.prototype, 'createChart').and.returnValue(of({} as HighChartsChart));
-    spyOn(DiagramCreator.prototype, 'createTable').and.returnValue(of({} as GoogleChartsTable));
-    spyOn(DiagramCreator.prototype, 'createRawChartData').and.returnValue(of({} as RawChartDataModel));
-    spyOn(DiagramCreator.prototype, 'createRawData').and.returnValue(of({} as RawDataModel));
-
-    makeFormValid();
-    service.formSchemaObject = {} as SCGAFormSchema;
-    service.publishURLS();
-
-    const requests = httpMock.match(shortenUrl());
-    expect(requests.length).toBe(4);
-    requests.forEach(req => {
-      expect(req.request.method).toBe('POST');
-      req.flush({ shortUrl: 'https://tinyurl.com/abc123' });
+    it('should be created', () => {
+        expect(service).toBeTruthy();
     });
-  });
 
-  it('does nothing when the form is invalid', () => {
-    const createChart = spyOn(DiagramCreator.prototype, 'createChart').and.returnValue(of({} as HighChartsChart));
+    it('publishes all four representations once the form is valid and a chart is built', () => {
+        vi.spyOn(DiagramCreator.prototype, 'createChart').mockReturnValue(of({} as HighChartsChart));
+        vi.spyOn(DiagramCreator.prototype, 'createTable').mockReturnValue(of({} as GoogleChartsTable));
+        vi.spyOn(DiagramCreator.prototype, 'createRawChartData').mockReturnValue(of({} as RawChartDataModel));
+        vi.spyOn(DiagramCreator.prototype, 'createRawData').mockReturnValue(of({} as RawDataModel));
 
-    service.formSchemaObject = {} as SCGAFormSchema;
-    service.publishURLS();
+        makeFormValid();
+        service.formSchemaObject = {} as SCGAFormSchema;
+        service.publishURLS();
 
-    expect(createChart).not.toHaveBeenCalled();
-    httpMock.expectNone(shortenUrl());
-  });
+        const requests = httpMock.match(shortenUrl());
+        expect(requests.length).toBe(4);
+        requests.forEach(req => {
+            expect(req.request.method).toBe('POST');
+            req.flush({ shortUrl: 'https://tinyurl.com/abc123' });
+        });
+    });
 
-  it('shortens only the raw data representation for a Numbers chart', () => {
-    selectedDiagramCategory = { type: 'numbers' };
-    const createChart = spyOn(DiagramCreator.prototype, 'createChart').and.returnValue(of({} as HighChartsChart));
-    spyOn(DiagramCreator.prototype, 'createRawData').and.returnValue(of({} as RawDataModel));
+    it('does nothing when the form is invalid', () => {
+        const createChart = vi.spyOn(DiagramCreator.prototype, 'createChart').mockReturnValue(of({} as HighChartsChart));
 
-    makeFormValid();
-    service.formSchemaObject = {} as SCGAFormSchema;
-    service.publishURLS();
+        service.formSchemaObject = {} as SCGAFormSchema;
+        service.publishURLS();
 
-    expect(createChart).not.toHaveBeenCalled();
-    const requests = httpMock.match(shortenUrl());
-    expect(requests.length).toBe(1);
-    requests[0].flush({ shortUrl: 'https://tinyurl.com/abc123' });
-  });
+        expect(createChart).not.toHaveBeenCalled();
+        httpMock.expectNone(shortenUrl());
+    });
+
+    it('shortens only the raw data representation for a Numbers chart', () => {
+        selectedDiagramCategory = { type: 'numbers' };
+        const createChart = vi.spyOn(DiagramCreator.prototype, 'createChart').mockReturnValue(of({} as HighChartsChart));
+        vi.spyOn(DiagramCreator.prototype, 'createRawData').mockReturnValue(of({} as RawDataModel));
+
+        makeFormValid();
+        service.formSchemaObject = {} as SCGAFormSchema;
+        service.publishURLS();
+
+        expect(createChart).not.toHaveBeenCalled();
+        const requests = httpMock.match(shortenUrl());
+        expect(requests.length).toBe(1);
+        requests[0].flush({ shortUrl: 'https://tinyurl.com/abc123' });
+    });
 });

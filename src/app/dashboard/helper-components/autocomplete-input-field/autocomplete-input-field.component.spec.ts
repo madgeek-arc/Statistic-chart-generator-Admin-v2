@@ -1,213 +1,216 @@
+import type { Mock } from "vitest";
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { of, throwError } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
 
 import { AutocompleteInputFieldComponent } from './autocomplete-input-field.component';
-import {
-  AutocompleteResponse,
-  FieldAutocompleteService
-} from '../../../services/field-autocomplete-service/field-autocomplete.service';
+import { AutocompleteResponse, FieldAutocompleteService } from '../../../services/field-autocomplete-service/field-autocomplete.service';
 
 describe('AutocompleteInputFieldComponent', () => {
-  let fixture: ComponentFixture<AutocompleteInputFieldComponent>;
-  let component: AutocompleteInputFieldComponent;
-  let getAutocompleteFields: jasmine.Spy;
+    let fixture: ComponentFixture<AutocompleteInputFieldComponent>;
+    let component: AutocompleteInputFieldComponent;
+    let getAutocompleteFields: Mock;
 
-  beforeEach(() => {
-    getAutocompleteFields = jasmine.createSpy('getAutocompleteFields');
-    TestBed.configureTestingModule({
-      imports: [AutocompleteInputFieldComponent],
-      providers: [{ provide: FieldAutocompleteService, useValue: { getAutocompleteFields } }]
+    beforeEach(() => {
+        getAutocompleteFields = vi.fn();
+        TestBed.configureTestingModule({
+            imports: [AutocompleteInputFieldComponent],
+            providers: [{ provide: FieldAutocompleteService, useValue: { getAutocompleteFields } }]
+        });
+        fixture = TestBed.createComponent(AutocompleteInputFieldComponent);
+        component = fixture.componentInstance;
+        fixture.componentRef.setInput('inputFormGroup', new FormControl(''));
+        fixture.componentRef.setInput('filterfield', 'dataset.publisher');
+        fixture.detectChanges();
     });
-    fixture = TestBed.createComponent(AutocompleteInputFieldComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('inputFormGroup', new FormControl(''));
-    fixture.componentRef.setInput('filterfield', 'dataset.publisher');
-    fixture.detectChanges();
-  });
 
-  const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-  function type(text: string): void {
-    input().value = text;
-    input().dispatchEvent(new KeyboardEvent('keyup'));
-    tick(component.typeToSearchDelay);
-  }
+    const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
 
-  const possibleValues = () => component.possibleFieldValues();
+    async function type(text: string): Promise<void> {
+        input().value = text;
+        input().dispatchEvent(new KeyboardEvent('keyup'));
+        await vi.advanceTimersByTimeAsync(component.typeToSearchDelay);
+    }
 
-  // An empty backend body reaches the component as `null`, and reading
-  // `result.count` used to throw before `loading` was reset.
-  it('treats an empty (null) backend response as no matches instead of throwing', fakeAsync(() => {
-    getAutocompleteFields.and.returnValue(of(null));
+    const possibleValues = () => component.possibleFieldValues();
 
-    type('ela');
+    // An empty backend body reaches the component as `null`, and reading
+    // `result.count` used to throw before `loading` was reset.
+    it('treats an empty (null) backend response as no matches instead of throwing', async () => {
+        getAutocompleteFields.mockReturnValue(of(null));
 
-    expect(possibleValues()).toEqual([]);
-    expect(component.numberOfpossibleFieldValues()).toBe(0);
-    expect(component.loading()).toBeFalse();
-  }));
+        await type('ela');
 
-  it('exposes the values returned by the backend', fakeAsync(() => {
-    const response: AutocompleteResponse = { count: 2, values: ['Zenodo', 'Elsevier'] };
-    getAutocompleteFields.and.returnValue(of(response));
+        expect(possibleValues()).toEqual([]);
+        expect(component.numberOfpossibleFieldValues()).toBe(0);
+        expect(component.loading()).toBe(false);
+    });
 
-    type('e');
+    it('exposes the values returned by the backend', async () => {
+        const response: AutocompleteResponse = { count: 2, values: ['Zenodo', 'Elsevier'] };
+        getAutocompleteFields.mockReturnValue(of(response));
 
-    expect(possibleValues()).toEqual(['Zenodo', 'Elsevier']);
-    expect(component.numberOfpossibleFieldValues()).toBe(2);
-    expect(component.loading()).toBeFalse();
-  }));
+        await type('e');
 
-  // The endpoint omits `values` for high-cardinality fields; the template must
-  // show "type to narrow down" (values === null), not crash or say "No results".
-  it('flags a response with a count but no values as "too many values"', fakeAsync(() => {
-    getAutocompleteFields.and.returnValue(of({ count: 121 } as unknown as AutocompleteResponse));
+        expect(possibleValues()).toEqual(['Zenodo', 'Elsevier']);
+        expect(component.numberOfpossibleFieldValues()).toBe(2);
+        expect(component.loading()).toBe(false);
+    });
 
-    type('20');
+    // The endpoint omits `values` for high-cardinality fields; the template must
+    // show "type to narrow down" (values === null), not crash or say "No results".
+    it('flags a response with a count but no values as "too many values"', async () => {
+        getAutocompleteFields.mockReturnValue(of({ count: 121 } as unknown as AutocompleteResponse));
 
-    expect(possibleValues()).toBeNull();
-    expect(component.numberOfpossibleFieldValues()).toBe(121);
-    expect(component.loading()).toBeFalse();
-  }));
+        await type('20');
 
-  // Focusing the box fetches the available values straight away (empty query).
-  it('looks up values as soon as the input is focused, without typing', fakeAsync(() => {
-    getAutocompleteFields.and.returnValue(of({ count: 1, values: ['Zenodo'] }));
+        expect(possibleValues()).toBeNull();
+        expect(component.numberOfpossibleFieldValues()).toBe(121);
+        expect(component.loading()).toBe(false);
+    });
 
-    input().dispatchEvent(new Event('focus'));
-    tick();
+    // Focusing the box fetches the available values straight away (empty query).
+    it('looks up values as soon as the input is focused, without typing', async () => {
+        getAutocompleteFields.mockReturnValue(of({ count: 1, values: ['Zenodo'] }));
 
-    expect(getAutocompleteFields).toHaveBeenCalledWith('dataset.publisher', null);
-    expect(possibleValues()).toEqual(['Zenodo']);
-  }));
+        input().dispatchEvent(new Event('focus'));
+        await vi.advanceTimersByTimeAsync(0);
 
-  it('shows a "could not fetch" state and stops loading when the request fails', fakeAsync(() => {
-    spyOn(console, 'error');
-    getAutocompleteFields.and.returnValue(throwError(() => new Error('boom')));
+        expect(getAutocompleteFields).toHaveBeenCalledWith('dataset.publisher', null);
+        expect(possibleValues()).toEqual(['Zenodo']);
+    });
 
-    type('ela');
+    it('shows a "could not fetch" state and stops loading when the request fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        getAutocompleteFields.mockReturnValue(throwError(() => new Error('boom')));
 
-    expect(component.numberOfpossibleFieldValues()).toBe(-1);
-    expect(component.loading()).toBeFalse();
-    expect(component.searched()).toBeTrue();
-  }));
+        await type('ela');
 
-  // Values fetched for the previous field must not leak into the new one.
-  it('resets its state and searches the new field when the filter field changes', fakeAsync(() => {
-    getAutocompleteFields.and.returnValue(of({ count: 1, values: ['Zenodo'] }));
-    type('z');
-    expect(component.searched()).toBeTrue();
+        expect(component.numberOfpossibleFieldValues()).toBe(-1);
+        expect(component.loading()).toBe(false);
+        expect(component.searched()).toBe(true);
+    });
 
-    fixture.componentRef.setInput('filterfield', 'dataset.year');
-    fixture.detectChanges();
+    // Values fetched for the previous field must not leak into the new one.
+    it('resets its state and searches the new field when the filter field changes', async () => {
+        getAutocompleteFields.mockReturnValue(of({ count: 1, values: ['Zenodo'] }));
+        await type('z');
+        expect(component.searched()).toBe(true);
 
-    expect(component.searched()).toBeFalse();
-    expect(component.panelReady()).toBeFalse();
-    expect(possibleValues()).toEqual([]);
+        fixture.componentRef.setInput('filterfield', 'dataset.year');
+        fixture.detectChanges();
 
-    getAutocompleteFields.calls.reset();
-    getAutocompleteFields.and.returnValue(of({ count: 1, values: ['2020'] }));
-    type('2');
+        expect(component.searched()).toBe(false);
+        expect(component.panelReady()).toBe(false);
+        expect(possibleValues()).toEqual([]);
 
-    expect(getAutocompleteFields).toHaveBeenCalledWith('dataset.year', '2');
-  }));
+        getAutocompleteFields.mockClear();
+        getAutocompleteFields.mockReturnValue(of({ count: 1, values: ['2020'] }));
+        await type('2');
+
+        expect(getAutocompleteFields).toHaveBeenCalledWith('dataset.year', '2');
+    });
 });
 
 // What the user sees, with the field inside a parent as on the dashboard. The lookups finish
 // outside any event in this component, and the control can be disabled from elsewhere in the
 // form, so the field must refresh its own view.
 @Component({
-  template: `<autocomplete-input-field [inputFormGroup]="control" filterfield="dataset.publisher"/>`,
-  imports: [AutocompleteInputFieldComponent]
+    template: `<autocomplete-input-field [inputFormGroup]="control" filterfield="dataset.publisher"/>`,
+    imports: [AutocompleteInputFieldComponent]
 })
 class HostComponent {
-  control = new FormControl('');
+    control = new FormControl('');
 }
 
 describe('AutocompleteInputFieldComponent rendered', () => {
-  let fixture: ComponentFixture<HostComponent>;
-  let getAutocompleteFields: jasmine.Spy;
+    let fixture: ComponentFixture<HostComponent>;
+    let getAutocompleteFields: Mock;
 
-  beforeEach(() => {
-    getAutocompleteFields = jasmine.createSpy('getAutocompleteFields');
-    TestBed.configureTestingModule({
-      imports: [HostComponent],
-      providers: [{ provide: FieldAutocompleteService, useValue: { getAutocompleteFields } }]
+    beforeEach(() => {
+        getAutocompleteFields = vi.fn();
+        TestBed.configureTestingModule({
+            imports: [HostComponent],
+            providers: [{ provide: FieldAutocompleteService, useValue: { getAutocompleteFields } }]
+        });
+        fixture = TestBed.createComponent(HostComponent);
+        fixture.detectChanges();
     });
-    fixture = TestBed.createComponent(HostComponent);
-    fixture.detectChanges();
-  });
 
-  const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
-  const panelText = () => document.querySelector('.mat-mdc-autocomplete-panel')?.textContent ?? '';
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-  // Answers arrive after the lookup starts, as over HTTP.
-  const respond = (response: AutocompleteResponse) =>
-    getAutocompleteFields.and.returnValue(of(response).pipe(delay(100)));
+    const input = (): HTMLInputElement => fixture.nativeElement.querySelector('input');
+    const panelText = () => document.querySelector('.mat-mdc-autocomplete-panel')?.textContent ?? '';
 
-  function type(text: string): void {
-    input().value = text;
-    input().dispatchEvent(new KeyboardEvent('keyup'));
-    tick(250);
-    fixture.detectChanges();
-    tick(100);
-    fixture.detectChanges();
-  }
+    // Answers arrive after the lookup starts, as over HTTP.
+    const respond = (response: AutocompleteResponse) => getAutocompleteFields.mockReturnValue(of(response).pipe(delay(100)));
 
-  const openPanel = () => {
-    fixture.debugElement.query(el => !!el.injector.get(MatAutocompleteTrigger, null)).injector
-      .get(MatAutocompleteTrigger).openPanel();
-    fixture.detectChanges();
-  };
+    async function type(text: string): Promise<void> {
+        input().value = text;
+        input().dispatchEvent(new KeyboardEvent('keyup'));
+        await vi.advanceTimersByTimeAsync(250);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(100);
+        fixture.detectChanges();
+    }
 
-  it('lists the values of each lookup in the open panel', fakeAsync(() => {
-    respond({ count: 2, values: ['Zenodo', 'Elsevier'] });
-    type('e');
-    openPanel();
-    expect(panelText()).toContain('Zenodo');
+    const openPanel = () => {
+        fixture.debugElement.query(el => !!el.injector.get(MatAutocompleteTrigger, null)).injector
+            .get(MatAutocompleteTrigger).openPanel();
+        fixture.detectChanges();
+    };
 
-    respond({ count: 1, values: ['Springer'] });
-    type('sp');
+    it('lists the values of each lookup in the open panel', async () => {
+        respond({ count: 2, values: ['Zenodo', 'Elsevier'] });
+        await type('e');
+        openPanel();
+        expect(panelText()).toContain('Zenodo');
 
-    expect(panelText()).toContain('Springer');
-    expect(panelText()).not.toContain('Zenodo');
-    tick();
-  }));
+        respond({ count: 1, values: ['Springer'] });
+        await type('sp');
 
-  it('says so when a field has too many values to list', fakeAsync(() => {
-    respond({ count: 121 } as unknown as AutocompleteResponse);
-    type('2');
-    openPanel();
+        expect(panelText()).toContain('Springer');
+        expect(panelText()).not.toContain('Zenodo');
+        await vi.advanceTimersByTimeAsync(0);
+    });
 
-    expect(panelText()).toContain('Too many values');
-    tick();
-  }));
+    it('says so when a field has too many values to list', async () => {
+        respond({ count: 121 } as unknown as AutocompleteResponse);
+        await type('2');
+        openPanel();
 
-  it('greys out when its control is disabled elsewhere in the form', () => {
-    const wrapper = (): HTMLElement => fixture.nativeElement.querySelector('.input-wrapper');
-    expect(wrapper().classList).not.toContain('disabled');
+        expect(panelText()).toContain('Too many values');
+        await vi.advanceTimersByTimeAsync(0);
+    });
 
-    fixture.componentInstance.control.disable();
-    fixture.detectChanges();
+    it('greys out when its control is disabled elsewhere in the form', () => {
+        const wrapper = (): HTMLElement => fixture.nativeElement.querySelector('.input-wrapper');
+        expect(wrapper().classList).not.toContain('disabled');
 
-    expect(wrapper().classList).toContain('disabled');
-  });
+        fixture.componentInstance.control.disable();
+        fixture.detectChanges();
+
+        expect(wrapper().classList).toContain('disabled');
+    });
 });
 
 describe('AutocompleteInputFieldComponent teardown', () => {
-  // The lookup subscription only exists after ngAfterViewInit, so a component
-  // destroyed before its first change detection has nothing to unsubscribe.
-  it('can be destroyed before its view is initialized', () => {
-    TestBed.configureTestingModule({
-      imports: [AutocompleteInputFieldComponent],
-      providers: [{ provide: FieldAutocompleteService, useValue: { getAutocompleteFields: () => of(null) } }]
-    });
-    const fixture = TestBed.createComponent(AutocompleteInputFieldComponent);
+    // The lookup subscription only exists after ngAfterViewInit, so a component
+    // destroyed before its first change detection has nothing to unsubscribe.
+    it('can be destroyed before its view is initialized', () => {
+        TestBed.configureTestingModule({
+            imports: [AutocompleteInputFieldComponent],
+            providers: [{ provide: FieldAutocompleteService, useValue: { getAutocompleteFields: () => of(null) } }]
+        });
+        const fixture = TestBed.createComponent(AutocompleteInputFieldComponent);
 
-    expect(() => fixture.destroy()).not.toThrow();
-  });
+        expect(() => fixture.destroy()).not.toThrow();
+    });
 });

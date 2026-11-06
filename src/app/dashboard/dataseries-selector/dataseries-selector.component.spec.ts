@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { FormArray, FormControl, FormGroup } from '@angular/forms';
@@ -14,104 +14,107 @@ import { DynamicTreeDatabase } from '../../services/dynamic-tree-database/dynami
 import { FormFactoryService } from '../../services/form-factory-service/form-factory-service';
 
 @Component({
-  template: `<app-dataseries-selector [selectedProfile]="profile"/>`,
-  imports: [DataseriesSelectorComponent]
+    template: `<app-dataseries-selector [selectedProfile]="profile"/>`,
+    imports: [DataseriesSelectorComponent]
 })
 class DashboardLikeHostComponent {
-  profile = new FormControl('');
+    profile = new FormControl('');
 }
 
 // What the user sees. Most of what the panel shows changes without any event inside it: the
 // profile's entities arrive over HTTP, and the chart type is chosen in another step of the dashboard.
 describe('DataseriesSelectorComponent', () => {
-  let fixture: ComponentFixture<DashboardLikeHostComponent>;
-  let root: FormGroup;
+    let fixture: ComponentFixture<DashboardLikeHostComponent>;
+    let root: FormGroup;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      imports: [DashboardLikeHostComponent],
-      providers: [
-        provideHttpClient(), provideHttpClientTesting(),
-        // Answers after a while, as over HTTP.
-        { provide: DbSchemaService, useValue: { getAvailableEntities: () => of(['result', 'project']).pipe(delay(100)) } },
-        { provide: DynamicTreeDatabase, useValue: { changeEntityMap: (): void => undefined, getRootNode: () => new BehaviorSubject(null) } }
-      ]
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [DashboardLikeHostComponent],
+            providers: [
+                provideHttpClient(), provideHttpClientTesting(),
+                // Answers after a while, as over HTTP.
+                { provide: DbSchemaService, useValue: { getAvailableEntities: () => of(['result', 'project']).pipe(delay(100)) } },
+                { provide: DynamicTreeDatabase, useValue: { changeEntityMap: (): void => undefined, getRootNode: () => new BehaviorSubject(null) } }
+            ]
+        });
+        root = TestBed.inject(FormFactoryService).createForm();
+        fixture = TestBed.createComponent(DashboardLikeHostComponent);
+        fixture.detectChanges();
     });
-    root = TestBed.inject(FormFactoryService).createForm();
-    fixture = TestBed.createComponent(DashboardLikeHostComponent);
-    fixture.detectChanges();
-  });
 
-  const el = (): HTMLElement => fixture.nativeElement;
-  const series = (): HTMLElement[] => [...el().querySelectorAll<HTMLElement>('#switcher-content > li')];
-  const diagram = () => root.get('category.diagram.diagramId') as FormControl;
-  const addGroupBy = (seriesEl: HTMLElement) =>
-    [...seriesEl.querySelectorAll('a')].find(a => a.textContent?.includes('Add Group By'));
-  const click = (text: string, within: HTMLElement = el()) => {
-    [...within.querySelectorAll('a')].find(a => a.textContent?.includes(text))!.click();
-    fixture.detectChanges();
-  };
+    afterEach(() => vi.useRealTimers());
 
-  it('offers a profile\'s entities once they load', fakeAsync(() => {
-    const entityOptions = () => fixture.debugElement.query(By.css('[placeholder="Entity"]'))
-      .injector.get(InputComponent).optionsArray().map(option => option.value);
-    expect(entityOptions()).toEqual([]);
+    const el = (): HTMLElement => fixture.nativeElement;
+    const series =(): HTMLElement[] => [...el().querySelectorAll<HTMLElement>('#switcher-content > li')];
+    const diagram = () => root.get('category.diagram.diagramId') as FormControl;
+    const addGroupBy = (seriesEl: HTMLElement) => [...seriesEl.querySelectorAll('a')].find(a => a.textContent?.includes('Add Group By'));
+    const click = (text: string, within: HTMLElement = el()) => {
+        [...within.querySelectorAll('a')].find(a => a.textContent?.includes(text))!.click();
+        fixture.detectChanges();
+    };
 
-    fixture.componentInstance.profile.setValue('OpenAIRE Monitor');
-    tick(100);
-    fixture.detectChanges();
+    it('offers a profile\'s entities once they load', async () => {
+        vi.useFakeTimers();
+        const entityOptions = () => fixture.debugElement.query(By.css('[placeholder="Entity"]'))
+            .injector.get(InputComponent).optionsArray().map(option => option.value);
+        expect(entityOptions()).toEqual([]);
 
-    expect(entityOptions()).toEqual(['result', 'project']);
-  }));
+        fixture.componentInstance.profile.setValue('OpenAIRE Monitor');
+        await vi.advanceTimersByTimeAsync(100);
+        fixture.detectChanges();
 
-  it('asks for a chart type per series once the chart becomes a combo', () => {
-    expect(el().querySelector('[placeholder="Chart Type"]')).toBeNull();
+        expect(entityOptions()).toEqual(['result', 'project']);
+    });
 
-    diagram().setValue(13);
-    fixture.detectChanges();
+    it('asks for a chart type per series once the chart becomes a combo', () => {
+        expect(el().querySelector('[placeholder="Chart Type"]')).toBeNull();
 
-    expect(el().querySelector('[placeholder="Chart Type"]')).not.toBeNull();
-  });
+        diagram().setValue(13);
+        fixture.detectChanges();
 
-  it('hides the X axis while the Numbers chart is chosen', () => {
-    const hasXAxis = () => el().textContent!.includes('X Axis');
-    expect(hasXAxis()).toBeTrue();
+        expect(el().querySelector('[placeholder="Chart Type"]')).not.toBeNull();
+    });
 
-    diagram().setValue(14);
-    fixture.detectChanges();
-    expect(hasXAxis()).toBeFalse();
+    it('hides the X axis while the Numbers chart is chosen', () => {
+        const hasXAxis = () => el().textContent!.includes('X Axis');
+        expect(hasXAxis()).toBe(true);
 
-    diagram().setValue(1);
-    fixture.detectChanges();
-    expect(hasXAxis()).toBeTrue();
-  });
+        diagram().setValue(14);
+        fixture.detectChanges();
+        expect(hasXAxis()).toBe(false);
 
-  it('shows a series added from outside the panel', () => {
-    (root.get('dataseries') as FormArray).push(TestBed.inject(FormFactoryService).createDataseriesGroup(1));
-    fixture.detectChanges();
+        diagram().setValue(1);
+        fixture.detectChanges();
+        expect(hasXAxis()).toBe(true);
+    });
 
-    expect(series().length).toBe(2);
-  });
+    it('shows a series added from outside the panel', () => {
+        (root.get('dataseries') as FormArray).push(TestBed.inject(FormFactoryService).createDataseriesGroup(1));
+        fixture.detectChanges();
 
-  // Each series may group by at most two fields, counted per series.
-  it('limits group-bys to two per series, not across series', fakeAsync(() => {
-    click('Add Dataseries');
-    tick();
-    expect(series().length).toBe(2);
+        expect(series().length).toBe(2);
+    });
 
-    click('Add Group By', series()[0]);
+    // Each series may group by at most two fields, counted per series.
+    it('limits group-bys to two per series, not across series', async () => {
+        vi.useFakeTimers();
+        click('Add Dataseries');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(series().length).toBe(2);
 
-    expect(addGroupBy(series()[0])).toBeUndefined();
-    expect(addGroupBy(series()[1])).toBeDefined();
-  }));
+        click('Add Group By', series()[0]);
 
-  it('does not offer a third group-by on a loaded series that already has two', () => {
-    const factory = TestBed.inject(FormFactoryService);
-    const loaded = factory.createDataseriesGroup(1);
-    (loaded.get('data.xaxisData') as FormArray).push(factory.createXaxisEntityField());
-    (root.get('dataseries') as FormArray).setControl(0, loaded);
-    fixture.detectChanges();
+        expect(addGroupBy(series()[0])).toBeUndefined();
+        expect(addGroupBy(series()[1])).toBeDefined();
+    });
 
-    expect(addGroupBy(series()[0])).toBeUndefined();
-  });
+    it('does not offer a third group-by on a loaded series that already has two', () => {
+        const factory = TestBed.inject(FormFactoryService);
+        const loaded = factory.createDataseriesGroup(1);
+        (loaded.get('data.xaxisData') as FormArray).push(factory.createXaxisEntityField());
+        (root.get('dataseries') as FormArray).setControl(0, loaded);
+        fixture.detectChanges();
+
+        expect(addGroupBy(series()[0])).toBeUndefined();
+    });
 });

@@ -1,4 +1,4 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Component, NO_ERRORS_SCHEMA } from '@angular/core';
 import { provideRouter, Router, RouterOutlet } from '@angular/router';
 import { AppComponent } from './app.component';
@@ -54,30 +54,27 @@ describe('AppComponent in the app', () => {
   const page = (fixture: { nativeElement: HTMLElement }): string | undefined =>
     fixture.nativeElement.querySelector('.page')?.textContent?.trim();
 
-  it('shows the header and the footer around the page', fakeAsync(() => {
+  it('shows the header and the footer around the page', async () => {
     const fixture = TestBed.createComponent(HostComponent);
-    TestBed.inject(Router).navigateByUrl('/dashboard');
-    tick();
+    await TestBed.inject(Router).navigateByUrl('/dashboard');
     fixture.detectChanges();
 
     const root: HTMLElement = fixture.nativeElement.querySelector('app-root');
     expect([...root.children].map(child => child.tagName.toLowerCase())).toEqual(['app-header', 'div', 'router-outlet', 'app-dashboard-page', 'footer']);
     expect(page(fixture)).toBe('Dashboard page');
-  }));
+  });
 
-  it('shows the page a later navigation activates', fakeAsync(() => {
+  it('shows the page a later navigation activates', async () => {
     const fixture = TestBed.createComponent(HostComponent);
     const router = TestBed.inject(Router);
-    router.navigateByUrl('/dashboard');
-    tick();
+    await router.navigateByUrl('/dashboard');
     fixture.detectChanges();
     expect(page(fixture)).toBe('Dashboard page');
 
-    router.navigateByUrl('/nowhere');
-    tick();
+    await router.navigateByUrl('/nowhere');
     fixture.detectChanges();
 
     expect(page(fixture)).toBe('Not found page');
     expect(fixture.nativeElement.querySelectorAll('.page').length).toBe(1);
-  }));
+  });
 });
