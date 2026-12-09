@@ -25,7 +25,8 @@ import { AutocompleteInputFieldComponent } from '../helper-components/autocomple
 import { FilterOperatorsPipe } from '../pipes/filter-operators.pipe';
 import { refreshOnFormChanges } from '../../shared/refresh-on-form-changes';
 
-export enum FieldType { text, int, float, date};
+import { FieldType } from '../field-type';
+export { FieldType };
 
 export class FilterType {
   filterOperator: string;
@@ -89,8 +90,8 @@ export class DataseriesSelectorComponent implements OnInit {
 	];
 
 	protected filterOperators: FilterType[] = [
-		{ filterOperator: '=', filterName: 'Equals', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date] },
-		{ filterOperator: '!=', filterName: 'Not equals', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date] },
+		{ filterOperator: '=', filterName: 'Equals', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date, FieldType.boolean] },
+		{ filterOperator: '!=', filterName: 'Not equals', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date, FieldType.boolean] },
 		{ filterOperator: 'in', filterName: 'In (any of)', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date] },
 		{ filterOperator: 'not_in', filterName: 'Not in (none of)', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date] },
 		{ filterOperator: '>', filterName: 'Greater than', filterType: [FieldType.int, FieldType.float, FieldType.date] },
@@ -100,8 +101,8 @@ export class DataseriesSelectorComponent implements OnInit {
 		{ filterOperator: 'contains', filterName: 'Contains', filterType: [FieldType.text] },
 		{ filterOperator: 'starts_with', filterName: 'Starts with', filterType: [FieldType.text] },
 		{ filterOperator: 'ends_with', filterName: 'Ends with', filterType: [FieldType.text] },
-		{ filterOperator: 'is_null', filterName: 'Is null', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date] },
-		{ filterOperator: 'is_not_null', filterName: 'Is not null', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date] }
+		{ filterOperator: 'is_null', filterName: 'Is null', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date, FieldType.boolean] },
+		{ filterOperator: 'is_not_null', filterName: 'Is not null', filterType: [FieldType.text, FieldType.int, FieldType.float, FieldType.date, FieldType.boolean] }
 	];
 
   constructor() {
